@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>色彩獵人 Color Hunter｜即時多人兩隊 PK 賽</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            background-color: #FFFBEB;
+            background-image: radial-gradient(#FDE68A 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .card-pop {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+        }
+
+        .btn-3d {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-3d:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .swatch-gloss {
+            background-image: linear-gradient(135deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,0.08) 100%);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.88); opacity: 0; }
+            70% { transform: scale(1.02); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes pulseUrgent {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .animate-urgent {
+            animation: pulseUrgent 0.6s ease-in-out infinite;
+        }
+
+        /* 中央 30% 取色準心框動畫 */
+        @keyframes reticlePulse {
+            0%, 100% { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45), 0 0 16px rgba(250, 204, 21, 0.85); }
+            50% { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45), 0 0 26px rgba(250, 204, 21, 1); }
+        }
+        .reticle-box {
+            box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45), 0 0 18px rgba(250, 204, 21, 0.9);
+            animation: reticlePulse 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col selection:bg-amber-300 selection:text-slate-900">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b-2 border-amber-200 px-4 py-3 shadow-sm">
+        <div class="max-w-3xl mx-auto flex items-center justify-between">
+            <button onclick="confirmLeaveToHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-600 via-amber-400 to-sky-600 flex items-center justify-center text-white text-xl shadow-md group-hover:rotate-12 transition-transform">
+                    🎯
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-none">
+                        色彩獵人 <span class="text-rose-600 text-xs sm:text-sm font-extrabold">紅藍對抗 PK 版</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">最多30人即時連線・中央30%取色比對</p>
+                </div>
+            </button>
+
+            <div class="flex items-center gap-2">
+                <!-- 連線狀態徽章 -->
+                <span id="connStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    雲端連線就緒
+                </span>
+
+                <!-- 音效開關 -->
+                <button id="soundToggleBtn" onclick="toggleSound()" title="切換音效" class="p-2.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 font-bold text-sm transition flex items-center gap-1 border border-slate-200">
+                    <span id="soundIcon" class="text-lg leading-none">🔊</span>
+                    <span class="hidden sm:inline text-xs">音效開</span>
+                </button>
+
+                <!-- 離開房間/回首頁 -->
+                <button id="leaveRoomBtn" onclick="confirmLeaveToHome()" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold transition">
+                    🚪 離開
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 flex flex-col justify-center">
+
+        <!-- ================= 畫面 1：首頁大廳入口（建立房間 / 加入房間 / 單人練習） ================= -->
+        <section id="homeScreen" class="animate-pop-in space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 card-pop border-2 border-amber-200 text-center relative overflow-hidden">
+                <!-- 紅藍雙隊對決徽章 -->
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs sm:text-sm font-black mb-4 shadow">
+                    <span class="text-rose-400">🔥 紅隊</span>
+                    <span class="text-amber-400">VS</span>
+                    <span class="text-sky-400">💧 藍隊</span>
+                    <span class="text-slate-400">｜</span>
+                    <span class="text-emerald-300">最高 30 人同房</span>
+                </div>
+
+                <h2 class="text-2xl sm:text-4xl font-black text-slate-900 mb-2 tracking-tight">
+                    極速捕捉身邊色彩，為團隊贏得榮耀！
+                </h2>
+                <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed mb-6 font-medium">
+                    每回合限時 <strong class="text-rose-600">30 秒</strong>，用鏡頭中央 <strong class="text-amber-600">30% 框線</strong>對準目標顏色拍攝上傳。純比 RGB 色準度、不比手速，率先達到目標積分的隊伍獲勝！
+                </p>
+
+                <!-- 玩家暱稱輸入框 -->
+                <div class="max-w-md mx-auto mb-6 text-left">
+                    <label for="playerNicknameInput" class="block text-xs font-black text-slate-600 mb-1.5 ml-1">
+                        👤 輸入你的獵人暱稱（最多 10 字）
+                    </label>
+                    <input type="text" id="playerNicknameInput" maxlength="10" placeholder="例如：神眼小王、色彩大師..."
+                           class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none text-base font-bold text-slate-900 bg-slate-50 focus:bg-white transition">
+                </div>
+
+                <!-- 雙欄多人入口：建立房間 vs 加入房間 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+                    <!-- 建立新對戰房間 -->
+                    <div class="bg-gradient-to-br from-rose-50 to-orange-50 rounded-2xl p-5 border-2 border-rose-200 flex flex-col justify-between text-left">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-2xl">🚩</span>
+                                <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-rose-500 text-white">房主模式</span>
+                            </div>
+                            <h3 class="text-lg font-black text-slate-900">建立多人 PK 房間</h3>
+                            <p class="text-xs text-slate-600 mt-1">產生專屬 4 碼房號，邀請最多 30 位夥伴加入並自動隨機分隊。</p>
+                        </div>
+                        <button id="createRoomBtn" onclick="createMultiplayerRoom()" class="mt-4 w-full btn-3d bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white font-black py-3.5 px-4 rounded-xl border-2 border-rose-700 text-sm sm:text-base">
+                            ✨ 建立對戰房間
+                        </button>
+                    </div>
+
+                    <!-- 輸入 4 碼房號加入 -->
+                    <div class="bg-gradient-to-br from-sky-50 to-indigo-50 rounded-2xl p-5 border-2 border-sky-200 flex flex-col justify-between text-left">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-2xl">🎟️</span>
+                                <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-600 text-white">隊員加入</span>
+                            </div>
+                            <h3 class="text-lg font-black text-slate-900">輸入 4 碼房號加入</h3>
+                            <div class="mt-2">
+                                <input type="text" id="joinRoomCodeInput" maxlength="4" inputmode="numeric" placeholder="輸入 4 碼房號 (如 8294)"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-300 focus:border-sky-600 focus:outline-none text-center font-mono text-lg font-black tracking-widest uppercase bg-white text-slate-900">
+                            </div>
+                        </div>
+                        <button id="joinRoomBtn" onclick="joinMultiplayerRoom()" class="mt-3 w-full btn-3d bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-black py-3.5 px-4 rounded-xl border-2 border-sky-800 text-sm sm:text-base">
+                            🚀 立即加入房間
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 單人練習快速入口 -->
+                <div class="mt-6 pt-5 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <span class="text-xs font-bold text-slate-500">想先自己暖身測試中央 30% 取色演算法？</span>
+                    <button onclick="startSoloPractice()" class="px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-xs sm:text-sm transition border border-emerald-300">
+                        🎨 進入單人練習模式
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 畫面 2：多人對戰等待大廳（紅藍隨機分隊 + 目標積分設定） ================= -->
+        <section id="lobbyScreen" class="hidden animate-pop-in space-y-5">
+            <!-- 房號與分享頂部卡 -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 card-pop border-2 border-amber-300">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-black text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">📡 多人連線等待大廳</span>
+                        <div class="flex items-center gap-3 mt-2">
+                            <span class="text-sm font-bold text-slate-500">房間號碼：</span>
+                            <span id="lobbyRoomCode" class="font-mono text-3xl sm:text-4xl font-black tracking-widest text-slate-900 bg-slate-100 px-4 py-1 rounded-2xl border-2 border-slate-300">
+                                ----
+                            </span>
+                            <button onclick="copyRoomCode()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-slate-900 font-black px-3.5 py-2 rounded-xl border-2 border-amber-600 text-xs sm:text-sm">
+                                📋 複製房號
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="text-right">
+                        <div class="text-xs font-bold text-slate-400">目前房間人數</div>
+                        <div class="text-2xl font-black text-slate-900">
+                            <span id="lobbyPlayerCount" class="text-emerald-600">1</span> <span class="text-sm text-slate-400">/ 30 人</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 房主專屬設定列（目標勝利積分 + 重新洗牌分隊） -->
+                <div id="hostSettingsBar" class="hidden mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="targetScoreSelect" class="text-xs sm:text-sm font-black text-slate-700">🏆 勝利目標積分：</label>
+                        <select id="targetScoreSelect" onchange="updateRoomTargetScore()" class="px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 font-black text-slate-900 text-sm focus:outline-none">
+                            <option value="300">300 分（約 2~3 回合快閃戰）</option>
+                            <option value="500" selected>500 分（標準 4~5 回合對決）</option>
+                            <option value="1000">1000 分（持久耐力大賽）</option>
+                            <option value="1500">1500 分（大型團康馬拉松）</option>
+                        </select>
+                    </div>
+
+                    <button onclick="reshuffleTeams()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs sm:text-sm border border-slate-300 transition">
+                        🔀 重新隨機平均分隊
+                    </button>
+                </div>
+
+                <!-- 非房主看到的目標積分提示 -->
+                <div id="guestSettingsInfo" class="hidden mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm">
+                    <span class="font-bold text-slate-600">🏆 本場勝利目標積分：<strong id="guestTargetScoreText" class="text-orange-600 text-base">500</strong> 分</span>
+                    <span class="text-slate-400 font-bold animate-pulse">⏳ 等待房主開始遊戲...</span>
+                </div>
+            </div>
+
+            <!-- 紅藍雙隊即時名單看板 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- 紅隊名單 -->
+                <div class="bg-white rounded-3xl p-5 card-pop border-2 border-rose-300">
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b-2 border-rose-100">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">🔥</span>
+                            <h3 class="text-lg font-black text-rose-700">紅隊 RED TEAM</h3>
+                        </div>
+                        <span id="redTeamCountBadge" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-black text-xs">0 人</span>
+                    </div>
+                    <div id="redTeamList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        <!-- 動態填入紅隊玩家 -->
+                    </div>
+                </div>
+
+                <!-- 藍隊名單 -->
+                <div class="bg-white rounded-3xl p-5 card-pop border-2 border-sky-300">
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b-2 border-sky-100">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">💧</span>
+                            <h3 class="text-lg font-black text-sky-700">藍隊 BLUE TEAM</h3>
+                        </div>
+                        <span id="blueTeamCountBadge" class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 font-black text-xs">0 人</span>
+                    </div>
+                    <div id="blueTeamList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        <!-- 動態填入藍隊玩家 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 房主開始遊戲大按鈕 -->
+            <div id="hostStartContainer" class="hidden">
+                <button onclick="hostStartRound()" class="w-full btn-3d bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-white font-black py-4 px-6 rounded-2xl border-2 border-emerald-700 text-lg sm:text-xl shadow-lg">
+                    🚀 全員就緒！開始第 1 回合色彩狩獵
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= 畫面 3：回合進行中（30秒倒數 + 目標色 + 中央30%拍攝比對） ================= -->
+        <section id="playingScreen" class="hidden space-y-4">
+
+            <!-- 頂部紅藍即時戰況計分板 + 30秒倒數計時器 -->
+            <div class="bg-white rounded-3xl p-4 card-pop border-2 border-slate-200">
+                <!-- 紅藍雙隊總分進度條 -->
+                <div id="teamScoreboardHeader" class="mb-3">
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-black mb-1.5">
+                        <div class="flex items-center gap-1.5 text-rose-600">
+                            <span>🔥 紅隊</span>
+                            <span id="playRedScore" class="text-lg sm:text-xl">0</span>
+                        </div>
+                        <div class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs">
+                            目標 <span id="playTargetGoal" class="font-black text-slate-900">500</span> 分
+                        </div>
+                        <div class="flex items-center gap-1.5 text-sky-600">
+                            <span id="playBlueScore" class="text-lg sm:text-xl">0</span>
+                            <span>藍隊 💧</span>
+                        </div>
+                    </div>
+
+                    <!-- 雙向對抗進度條 -->
+                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex border border-slate-200">
+                        <div id="redProgressBar" class="bg-gradient-to-r from-rose-500 to-rose-400 h-full transition-all duration-500" style="width: 5%"></div>
+                        <div class="flex-1"></div>
+                        <div id="blueProgressBar" class="bg-gradient-to-l from-sky-500 to-sky-400 h-full transition-all duration-500" style="width: 5%"></div>
+                    </div>
+                </div>
+
+                <!-- 回合數、個人所屬隊伍與 30 秒倒數器 -->
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span id="playRoundBadge" class="px-3 py-1 rounded-xl bg-slate-900 text-white font-black text-xs sm:text-sm">
+                            第 1 回合
+                        </span>
+                        <span id="myTeamPill" class="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 font-black text-xs">
+                            你是紅隊 🔥
+                        </span>
+                    </div>
+
+                    <!-- 30秒大倒數器 -->
+                    <div id="timerContainer" class="flex items-center gap-2 bg-amber-100 border-2 border-amber-300 px-3.5 py-1 rounded-2xl">
+                        <span class="text-base">⏱️</span>
+                        <span id="roundTimerText" class="font-mono text-2xl sm:text-3xl font-black text-slate-900 leading-none">30</span>
+                        <span class="text-xs font-extrabold text-slate-600">秒</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 題目目標色卡（HEX + RGB + 物品提示） -->
+            <div class="bg-white rounded-3xl p-4 sm:p-5 card-pop border-2 border-slate-200">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
+                    <!-- 大型目標色塊 -->
+                    <div class="sm:col-span-5">
+                        <div id="playTargetSwatch" class="w-full h-32 sm:h-40 rounded-2xl border-4 border-black/10 shadow-inner swatch-gloss flex flex-col items-center justify-center p-3">
+                            <span id="playTargetHex" class="px-3 py-1 rounded-xl font-mono font-black text-base tracking-wider shadow-sm">
+                                #FF5733
+                            </span>
+                            <span id="playTargetRgb" class="mt-1.5 font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full">
+                                RGB(255, 87, 51)
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 題目說明與物品圖例 -->
+                    <div class="sm:col-span-7 bg-amber-50/80 rounded-2xl p-4 border-2 border-amber-200/80 flex flex-col justify-between">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-extrabold text-amber-700">🎯 本回合指定目標色彩</div>
+                                <h3 id="playTargetName" class="text-2xl sm:text-3xl font-black text-slate-900 mt-0.5">活力橘</h3>
+                            </div>
+                            <span id="playTargetEmoji" class="text-4xl sm:text-5xl drop-shadow-sm select-none">🍊</span>
+                        </div>
+
+                        <div class="mt-3 bg-white rounded-xl p-2.5 border border-amber-200 text-xs sm:text-sm font-bold text-slate-700">
+                            💡 <span id="playTargetHint">請將鏡頭畫面「中央 30% 方框」對準身邊最接近此顏色的物品！</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 步驟 2：拍照與上傳操作區（未送出前顯示） -->
+            <div id="captureStepCard" class="bg-white rounded-3xl p-5 card-pop border-2 border-dashed border-amber-300">
+                <div class="text-center mb-4">
+                    <h4 class="text-base sm:text-lg font-black text-slate-900">📸 步驟 2：拍攝或選取照片</h4>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        系統將精準截取照片<strong class="text-amber-700">中央 30% 範圍</strong>的平均 RGB 進行比對
+                    </p>
+                </div>
+
+                <input type="file" id="pkCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePkFileSelect(event)">
+                <input type="file" id="pkGalleryInput" accept="image/*" class="hidden" onchange="handlePkFileSelect(event)">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button onclick="triggerPkCamera()" class="btn-3d bg-rose-600 hover:bg-rose-500 text-white rounded-2xl p-4 flex items-center justify-center gap-3 border-2 border-rose-800">
+                        <span class="text-3xl">📷</span>
+                        <div class="text-left">
+                            <div class="text-base font-black">開啟相機拍照</div>
+                            <div class="text-xs text-rose-100">對準物品按下快門</div>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerPkGallery()" class="btn-3d bg-sky-600 hover:bg-sky-500 text-white rounded-2xl p-4 flex items-center justify-center gap-3 border-2 border-sky-800">
+                        <span class="text-3xl">🖼️</span>
+                        <div class="text-left">
+                            <div class="text-base font-black">從相簿選擇照片</div>
+                            <div class="text-xs text-sky-100">載入相片並對準中央框</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 步驟 2.5：照片預覽與「中央 30% 範圍取色框線準心」確認送出區 -->
+            <div id="previewConfirmCard" class="hidden animate-pop-in bg-white rounded-3xl p-5 card-pop border-2 border-amber-400 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h4 class="font-black text-slate-900 text-base sm:text-lg">🎯 確認中央 30% 取色範圍</h4>
+                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">僅計算黃框內平均 RGB</span>
+                </div>
+
+                <!-- 照片預覽與中央 30% 框線視覺疊加 -->
+                <div class="relative w-full rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-800 flex items-center justify-center">
+                    <canvas id="previewReticleCanvas" class="max-w-full max-h-80 h-auto block mx-auto"></canvas>
+                </div>
+
+                <!-- 即時預覽測得的中央 30% 顏色資訊 -->
+                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div id="liveSampleSwatch" class="w-12 h-12 rounded-xl border-2 border-black/15 shadow-inner shrink-0"></div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-500">中央 30% 偵測平均色</div>
+                            <div id="liveSampleRgbText" class="font-mono text-sm font-black text-slate-900">RGB(0, 0, 0)</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs font-bold text-slate-400">預估色準得分</div>
+                        <div id="livePreviewScoreText" class="text-2xl font-black text-emerald-600">-- 分</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="cancelPreview()" class="btn-3d bg-slate-100 hover:bg-slate-200 text-slate-800 font-black py-3.5 px-4 rounded-2xl border-2 border-slate-300 text-sm">
+                        🔄 重拍 / 換一張
+                    </button>
+                    <button id="confirmSubmitPhotoBtn" onclick="submitPhotoResult()" class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black py-3.5 px-4 rounded-2xl border-2 border-emerald-700 text-sm sm:text-base">
+                        ✅ 確認送出參賽
+                    </button>
+                </div>
+            </div>
+
+            <!-- 步驟 3：已送出完成，等待其他玩家（顯示即時上傳進度） -->
+            <div id="submittedWaitingCard" class="hidden animate-pop-in bg-white rounded-3xl p-6 card-pop border-2 border-emerald-300 text-center space-y-4">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">
+                    ✅ 作品已成功送出！
+                </div>
+
+                <div>
+                    <div class="text-xs font-bold text-slate-400">你本回合獲得的色準分數</div>
+                    <div class="text-5xl font-black text-emerald-600 my-1">
+                        <span id="mySubmittedScore">92</span> <span class="text-lg text-slate-400">分</span>
+                    </div>
+                    <p id="mySubmittedDetail" class="text-xs font-mono text-slate-500">測得 RGB(250, 90, 55) ・ 色差距離 8.4</p>
+                </div>
+
+                <!-- 多人等待進度條 -->
+                <div id="multiplayerWaitStatusBox" class="bg-slate-50 rounded-2xl p-4 border border-slate-200 max-w-md mx-auto">
+                    <div class="flex items-center justify-between text-xs font-black text-slate-700 mb-2">
+                        <span>📡 正在等待其他獵人送出作品...</span>
+                        <span id="uploadProgressCount" class="text-amber-600">1 / 4 人已交卷</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="uploadProgressBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 25%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2">全員交卷或 30 秒倒數結束時，將自動公開所有人的作品與排名！</p>
+                </div>
+
+                <!-- 單人練習模式專屬下一題按鈕 -->
+                <div id="soloNextActionBox" class="hidden pt-2">
+                    <button onclick="startSoloPractice()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 px-6 rounded-2xl border-2 border-emerald-800 text-base">
+                        🎲 繼續挑戰下一題顏色
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 畫面 4：本回合戰果公開展示與作品牆 ================= -->
+        <section id="roundResultScreen" class="hidden animate-pop-in space-y-5">
+            <!-- 本回合紅藍得分結算卡 -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 card-pop border-2 border-amber-300 text-center">
+                <span id="resultRoundBadge" class="px-3 py-1 rounded-full bg-slate-900 text-white font-black text-xs">
+                    第 1 回合戰果揭曉
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
+                    📊 本回合雙隊色彩比拼結算
+                </h2>
+
+                <!-- 目標色回顧膠囊 -->
+                <div class="inline-flex items-center gap-2 mt-2 px-3 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+                    <span>目標題目：</span>
+                    <span id="resTargetSwatchDot" class="w-4 h-4 rounded-full border border-black/20 inline-block"></span>
+                    <span id="resTargetNameText" class="font-black">活力橘</span>
+                    <span id="resTargetRgbText" class="font-mono text-slate-500">RGB(255, 87, 51)</span>
+                </div>
+
+                <!-- 紅藍雙隊本回合加分 vs 累計總分 -->
+                <div class="grid grid-cols-2 gap-3 sm:gap-4 mt-5">
+                    <!-- 紅隊戰績 -->
+                    <div class="rounded-2xl p-4 bg-gradient-to-br from-rose-50 to-rose-100/80 border-2 border-rose-300">
+                        <div class="text-sm font-black text-rose-700">🔥 紅隊 RED</div>
+                        <div class="text-xs font-bold text-rose-500 mt-1">本回合獲得</div>
+                        <div class="text-2xl sm:text-3xl font-black text-rose-600">+<span id="resRedRoundGain">0</span></div>
+                        <div class="mt-2 pt-2 border-t border-rose-200 text-xs font-black text-slate-700">
+                            累計總分：<span id="resRedTotalScore" class="text-base text-rose-700">0</span> / <span class="resGoalTarget">500</span>
+                        </div>
+                    </div>
+
+                    <!-- 藍隊戰績 -->
+                    <div class="rounded-2xl p-4 bg-gradient-to-br from-sky-50 to-sky-100/80 border-2 border-sky-300">
+                        <div class="text-sm font-black text-sky-700">💧 藍隊 BLUE</div>
+                        <div class="text-xs font-bold text-sky-500 mt-1">本回合獲得</div>
+                        <div class="text-2xl sm:text-3xl font-black text-sky-600">+<span id="resBlueRoundGain">0</span></div>
+                        <div class="mt-2 pt-2 border-t border-sky-200 text-xs font-black text-slate-700">
+                            累計總分：<span id="resBlueTotalScore" class="text-base text-sky-700">0</span> / <span class="resGoalTarget">500</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 房主控制下一步按鈕（進入下一題 或 進入最終勝利頒獎） -->
+                <div id="hostNextStepBox" class="hidden mt-5">
+                    <button id="hostNextRoundBtn" onclick="hostAdvanceNextStep()" class="w-full btn-3d bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black py-4 px-6 rounded-2xl border-2 border-amber-700 text-base sm:text-lg">
+                        ➡️ 進入下一回合
+                    </button>
+                </div>
+                <div id="guestNextStepWait" class="hidden mt-4 text-xs sm:text-sm font-bold text-slate-500 animate-pulse">
+                    ⏳ 正在欣賞全場作品，等待房主進入下一階段...
+                </div>
+            </div>
+
+            <!-- 全場玩家作品公開展示牆（依色準分數由高到低排序） -->
+            <div class="bg-white rounded-3xl p-5 card-pop border-2 border-slate-200">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                        🖼️ 本回合全場作品與精準度排行榜
+                    </h3>
+                    <span id="gallerySubmittedCount" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+                        共 0 件作品
+                    </span>
+                </div>
+
+                <div id="roundSubmissionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- 動態生成每位玩家的作品卡片（縮圖 + 中央30%標記 + 隊伍 + RGB + 分數） -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 畫面 5：最終勝利頒獎典禮（隊伍達標勝出） ================= -->
+        <section id="victoryScreen" class="hidden animate-pop-in space-y-6">
+            <div id="victoryBannerCard" class="bg-white rounded-3xl p-6 sm:p-8 card-pop border-4 border-amber-400 text-center relative overflow-hidden">
+                <div class="inline-block px-4 py-1.5 rounded-full bg-amber-100 text-amber-900 font-black text-xs sm:text-sm mb-3">
+                    🏆 目標積分達成・最終勝利結算
+                </div>
+
+                <div id="winnerTeamIcon" class="text-6xl sm:text-7xl my-2 animate-bounce">🔥</div>
+                <h2 id="winnerTeamTitle" class="text-3xl sm:text-4xl font-black text-rose-600 tracking-tight">
+                    紅隊 RED TEAM 榮獲總冠軍！
+                </h2>
+                <p id="winnerTeamSubtitle" class="text-slate-600 text-sm sm:text-base mt-1 font-bold">
+                    率先突破目標積分，展現無與倫比的色彩狩獵默契！
+                </p>
+
+                <!-- 紅藍最終總分對決卡片 -->
+                <div class="grid grid-cols-2 gap-4 max-w-lg mx-auto my-6">
+                    <div id="finalRedBox" class="rounded-2xl p-4 bg-rose-50 border-2 border-rose-300">
+                        <div class="text-sm font-black text-rose-700">🔥 紅隊最終總分</div>
+                        <div id="finalRedTotal" class="text-3xl sm:text-4xl font-black text-rose-600 mt-1">540</div>
+                    </div>
+                    <div id="finalBlueBox" class="rounded-2xl p-4 bg-sky-50 border-2 border-sky-300">
+                        <div class="text-sm font-black text-sky-700">💧 藍隊最終總分</div>
+                        <div id="finalBlueTotal" class="text-3xl sm:text-4xl font-black text-sky-600 mt-1">485</div>
+                    </div>
+                </div>
+
+                <!-- 個人累計 MVP 色彩獵人排行榜（前三名） -->
+                <div class="max-w-lg mx-auto text-left bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                    <h3 class="font-black text-slate-800 text-sm sm:text-base flex items-center gap-1.5">
+                        👑 全場個人累計積分 MVP 榜
+                    </h3>
+                    <div id="mvpLeaderboardList" class="space-y-2">
+                        <!-- 動態生成個人累計總分前 5 名 -->
+                    </div>
+                </div>
+
+                <!-- 結束後操作按鈕 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-lg mx-auto mt-7">
+                    <button id="hostRestartMatchBtn" onclick="hostRestartMatch()" class="hidden btn-3d bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black py-4 px-5 rounded-2xl border-2 border-amber-700 text-base">
+                        🔄 同房再戰一局（重新分隊）
+                    </button>
+                    <button onclick="confirmLeaveToHome()" class="btn-3d bg-slate-800 hover:bg-slate-700 text-white font-black py-4 px-5 rounded-2xl border-2 border-slate-950 text-base col-span-full sm:col-span-1">
+                        🏠 返回遊戲首頁
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 自訂提示訊息 Toast（取代 alert） -->
+    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+        <div class="bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-sm flex items-center gap-2 border border-slate-700">
+            <span id="toastIcon">💡</span>
+            <span id="toastText">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- 自訂離開確認彈窗（取代 confirm） -->
+    <div id="leaveConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full card-pop border-2 border-slate-200 text-center space-y-4 animate-pop-in">
+            <div class="text-4xl">🚪</div>
+            <h3 class="text-xl font-black text-slate-900">確定要離開目前房間嗎？</h3>
+            <p class="text-sm text-slate-600">離開後將中斷目前的對戰連線並返回首頁。</p>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeLeaveModal()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm">
+                    繼續遊玩
+                </button>
+                <button onclick="executeLeaveToHome()" class="py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 font-black text-white text-sm">
+                    確定離開
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center py-4 px-4 text-xs text-slate-400 font-medium">
+        色彩獵人 Color Hunter 多人連線版 ・ 中央 30% RGB 色彩即時比對引擎
+    </footer>
+
+    <!-- Firebase Modular SDK 與多人對戰核心邏輯 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc,
+            onSnapshot, collection, serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * ============================================================================
+         * 1. 生活化高辨識度色彩題庫（含 HEX、RGB 數值、名稱、物品圖例）
+         * ============================================================================
+         */
+        const COLOR_DATABASE = [
+            { hex: '#FF5733', r: 255, g: 87, b: 51, name: '活力橘', emoji: '🍊', hint: '對準像「橘子」或橘色小物一樣飽滿鮮豔的顏色！' },
+            { hex: '#E63946', r: 230, g: 57, b: 70, name: '草莓紅', emoji: '🍓', hint: '對準像「草莓」或紅包袋一樣亮眼的紅色物品！' },
+            { hex: '#FFD166', r: 255, g: 209, b: 102, name: '香蕉黃', emoji: '🍌', hint: '對準像「熟香蕉」或黃色便利貼一樣明亮的黃色！' },
+            { hex: '#2A9D8F', r: 42, g: 157, b: 143, name: '翡翠綠', emoji: '🥬', hint: '對準像「青翠蔬菜」或綠松石色瓶蓋的顏色！' },
+            { hex: '#1D3557', r: 29, g: 53, b: 87, name: '深海藍', emoji: '👖', hint: '對準像「深色牛仔褲」或深藍筆蓋一樣沉穩的藍色！' },
+            { hex: '#8338EC', r: 131, g: 56, b: 236, name: '葡萄紫', emoji: '🍇', hint: '對準像「紫葡萄」或紫色文具一樣濃郁的亮紫色！' },
+            { hex: '#FF99C8', r: 255, g: 153, b: 200, name: '櫻花粉', emoji: '🌸', hint: '對準像「粉紅花朵」或草莓牛奶包裝的甜美粉色！' },
+            { hex: '#8D5B4C', r: 141, g: 91, b: 76, name: '咖啡棕', emoji: '🍫', hint: '對準像「巧克力」或深色木頭桌面的棕色！' },
+            { hex: '#F4A261', r: 244, g: 162, b: 97, name: '焦糖奶茶', emoji: '🧋', hint: '對準像「珍珠奶茶」或牛皮紙袋的暖橘棕色！' },
+            { hex: '#4CC9F0', r: 76, g: 201, b: 240, name: '天空藍', emoji: '🩵', hint: '對準像「晴朗藍天」或淺藍水壺的清澈藍色！' },
+            { hex: '#52B788', r: 82, g: 183, b: 136, name: '抹茶綠', emoji: '🍵', hint: '對準像「抹茶」或室內植物葉片的自然綠色！' },
+            { hex: '#E76F51', r: 231, g: 111, b: 81, name: '陶土紅', emoji: '🧱', hint: '對準像「紅磚牆」或赤陶花盆的暖橘紅色！' },
+            { hex: '#F77F00', r: 247, g: 127, b: 0, name: '芒果黃', emoji: '🥭', hint: '對準像「熟芒果」一樣金黃偏橘的亮麗色彩！' },
+            { hex: '#3A86FF', r: 58, g: 134, b: 255, name: '寶石藍', emoji: '🧢', hint: '對準像「藍色帽子」或運動水瓶的鮮明正藍色！' },
+            { hex: '#D62828', r: 214, g: 40, b: 40, name: '番茄紅', emoji: '🍅', hint: '對準像「大紅番茄」一樣濃烈的正紅色！' },
+            { hex: '#FFB703', r: 255, g: 183, b: 3, name: '向日葵黃', emoji: '🌻', hint: '對準像「向日葵花瓣」一樣耀眼的金黃色！' },
+            { hex: '#00B4D8', r: 0, g: 180, b: 216, name: '海洋青', emoji: '🐬', hint: '對準像「薄荷牙膏盒」或青藍色磁磚的亮青色！' },
+            { hex: '#38B000', r: 56, g: 176, b: 0, name: '青草綠', emoji: '🍏', hint: '對準像「青蘋果」一樣鮮嫩翠綠的顏色！' },
+            { hex: '#FF4D6D', r: 255, g: 77, b: 109, name: '西瓜紅', emoji: '🍉', hint: '對準像「紅肉西瓜」一樣水潤的桃紅色！' },
+            { hex: '#F8F9FA', r: 248, g: 249, b: 250, name: '雲朵白', emoji: '☁️', hint: '對準像「白紙」或純白馬克杯一樣乾淨的白色！' },
+            { hex: '#2B2D42', r: 43, g: 45, b: 66, name: '曜石黑', emoji: '🕶️', hint: '對準像「黑框眼鏡」或黑色滑鼠的深邃黑灰色！' }
+        ];
+
+        /**
+         * ============================================================================
+         * 2. Firebase 初始化與驗證（嚴格遵循 Firestore 路徑與 Auth 規範）
+         * ============================================================================
+         */
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'color-hunter-pk-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let authReadyPromise = null;
+
+        if (firebaseConfig) {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+            authReadyPromise = (async () => {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+                } catch (err) {
+                    console.error('Firebase 驗證失敗:', err);
+                }
+            })();
+        }
+
+        // Firestore 集合與文件輔助路徑（統一置於 /artifacts/{appId}/public/data/...）
+        function getRoomDocRef(roomCode) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'ch_rooms', roomCode);
+        }
+        function getPlayersColRef(roomCode) {
+            return collection(db, 'artifacts', appId, 'public', 'data', `ch_players_${roomCode}`);
+        }
+        function getPlayerDocRef(roomCode, uid) {
+            return doc(db, 'artifacts', appId, 'public', 'data', `ch_players_${roomCode}`, uid);
+        }
+        function getSubmissionsColRef(roomCode) {
+            return collection(db, 'artifacts', appId, 'public', 'data', `ch_subs_${roomCode}`);
+        }
+        function getSubmissionDocRef(roomCode, round, uid) {
+            return doc(db, 'artifacts', appId, 'public', 'data', `ch_subs_${roomCode}`, `r${round}_${uid}`);
+        }
+
+        /**
+         * ============================================================================
+         * 3. Web Audio API 合成遊戲音效系統
+         * ============================================================================
+         */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        window.toggleSound = function () {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            const label = document.querySelector('#soundToggleBtn span:last-child');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                if (label) label.textContent = '音效開';
+                playSound('click');
+            } else {
+                icon.textContent = '🔇';
+                if (label) label.textContent = '已靜音';
+            }
+        };
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.07);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'tick') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(980, now);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'submit') {
+                    const notes = [523.25, 659.25, 783.99];
+                    notes.forEach((f, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(f, now + i * 0.07);
+                        g.gain.setValueAtTime(0.16, now + i * 0.07);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.07 + 0.2);
+                        o.start(now + i * 0.07);
+                        o.stop(now + i * 0.07 + 0.21);
+                    });
+                } else if (type === 'victory') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                    notes.forEach((f, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(f, now + i * 0.11);
+                        g.gain.setValueAtTime(0.2, now + i * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.11 + 0.28);
+                        o.start(now + i * 0.11);
+                        o.stop(now + i * 0.11 + 0.3);
+                    });
+                }
+            } catch (e) {
+                console.warn('音效播放受限:', e);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. 全域遊戲狀態與即時監聽器管理
+         * ============================================================================
+         */
+        const state = {
+            mode: 'none', // 'multiplayer' | 'solo'
+            roomCode: null,
+            isHost: false,
+            nickname: '',
+            myTeam: 'red', // 'red' | 'blue'
+            roomData: null,
+            playersList: [],
+            submissionsList: [],
+            currentTarget: null,
+            timerInterval: null,
+            lastTickSecond: -1,
+            hasSubmittedCurrentRound: false,
+            pendingSample: null, // { r, g, b, hex, score, dist, thumbnailDataUrl }
+            unsubRoom: null,
+            unsubPlayers: null,
+            unsubSubs: null,
+            isSettlingRound: false
+        };
+
+        // 輕量提示框（取代 alert）
+        let toastTimeout = null;
+        function showToast(msg, icon = '💡') {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastText').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            box.classList.remove('opacity-0', 'translate-y-4');
+            box.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', 'translate-y-4');
+            }, 2800);
+        }
+
+        // 切換主畫面區塊
+        function showScreen(screenId) {
+            ['homeScreen', 'lobbyScreen', 'playingScreen', 'roundResultScreen', 'victoryScreen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+
+            const leaveBtn = document.getElementById('leaveRoomBtn');
+            if (screenId === 'homeScreen') {
+                leaveBtn.classList.add('hidden');
+            } else {
+                leaveBtn.classList.remove('hidden');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function getNicknameOrDefault() {
+            const raw = document.getElementById('playerNicknameInput').value.trim();
+            if (raw) return raw;
+            const randomNum = Math.floor(100 + Math.random() * 900);
+            const fallback = `獵人#${randomNum}`;
+            document.getElementById('playerNicknameInput').value = fallback;
+            return fallback;
+        }
+
+        function cleanupMultiplayerListeners() {
+            if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+            if (state.unsubPlayers) { state.unsubPlayers(); state.unsubPlayers = null; }
+            if (state.unsubSubs) { state.unsubSubs(); state.unsubSubs = null; }
+            if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+        }
+
+        window.confirmLeaveToHome = function () {
+            if (state.mode === 'none') {
+                showScreen('homeScreen');
+                return;
+            }
+            playSound('click');
+            document.getElementById('leaveConfirmModal').classList.remove('hidden');
+        };
+
+        window.closeLeaveModal = function () {
+            playSound('click');
+            document.getElementById('leaveConfirmModal').classList.add('hidden');
+        };
+
+        window.executeLeaveToHome = async function () {
+            playSound('click');
+            document.getElementById('leaveConfirmModal').classList.add('hidden');
+
+            // 若在多人模式中離開，嘗試從房間名單移除自己
+            if (state.mode === 'multiplayer' && state.roomCode && currentUser && db) {
+                try {
+                    await deleteDoc(getPlayerDocRef(state.roomCode, currentUser.uid));
+                } catch (e) {
+                    console.warn('移除玩家資料略過:', e);
+                }
+            }
+
+            cleanupMultiplayerListeners();
+            state.mode = 'none';
+            state.roomCode = null;
+            state.isHost = false;
+            state.roomData = null;
+            state.playersList = [];
+            state.submissionsList = [];
+            showScreen('homeScreen');
+        };
+
+        /**
+         * ============================================================================
+         * 5. 建立房間與加入房間（支援最多 30 人隨機平衡分隊）
+         * ============================================================================
+         */
+        window.createMultiplayerRoom = async function () {
+            playSound('click');
+            if (!db) {
+                showToast('雲端連線尚未設定，請先使用單人練習模式！', '⚠️');
+                return;
+            }
+            await authReadyPromise;
+            if (!currentUser) {
+                showToast('雲端驗證未完成，請稍後再試！', '⚠️');
+                return;
+            }
+
+            const btn = document.getElementById('createRoomBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ 建立房間中...';
+
+            try {
+                const nickname = getNicknameOrDefault();
+                // 產生不重複的 4 碼數字房號
+                let roomCode = '';
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+                    const snap = await getDoc(getRoomDocRef(candidate));
+                    if (!snap.exists()) {
+                        roomCode = candidate;
+                        break;
+                    }
+                }
+                if (!roomCode) roomCode = String(Math.floor(1000 + Math.random() * 9000));
+
+                // 隨機決定房主初始隊伍
+                const initialTeam = Math.random() < 0.5 ? 'red' : 'blue';
+
+                // 建立房間主文件
+                await setDoc(getRoomDocRef(roomCode), {
+                    roomCode,
+                    hostId: currentUser.uid,
+                    status: 'lobby', // 'lobby' | 'playing' | 'round_result' | 'finished'
+                    targetScore: 500,
+                    currentRound: 0,
+                    roundEndTime: 0,
+                    targetColorIndex: 0,
+                    redScore: 0,
+                    blueScore: 0,
+                    lastRedGain: 0,
+                    lastBlueGain: 0,
+                    settledRound: 0,
+                    createdAt: serverTimestamp()
+                });
+
+                // 寫入房主玩家文件
+                await setDoc(getPlayerDocRef(roomCode, currentUser.uid), {
+                    uid: currentUser.uid,
+                    nickname,
+                    team: initialTeam,
+                    totalScore: 0,
+                    joinedAt: Date.now()
+                });
+
+                state.mode = 'multiplayer';
+                state.roomCode = roomCode;
+                state.isHost = true;
+                state.nickname = nickname;
+                state.myTeam = initialTeam;
+
+                subscribeToRoom(roomCode);
+                showToast(`房間 ${roomCode} 建立成功！快分享給夥伴吧`, '🎉');
+            } catch (err) {
+                console.error('建立房間失敗:', err);
+                showToast('建立房間發生錯誤，請檢查網路連線！', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ 建立對戰房間';
+            }
+        };
+
+        window.joinMultiplayerRoom = async function () {
+            playSound('click');
+            if (!db) {
+                showToast('雲端連線尚未設定，請先使用單人練習模式！', '⚠️');
+                return;
+            }
+            await authReadyPromise;
+            if (!currentUser) {
+                showToast('雲端驗證未完成，請稍後再試！', '⚠️');
+                return;
+            }
+
+            const codeInput = document.getElementById('joinRoomCodeInput').value.trim();
+            if (!/^\d{4}$/.test(codeInput)) {
+                showToast('請輸入正確的 4 碼數字房號！', '⚠️');
+                return;
+            }
+
+            const btn = document.getElementById('joinRoomBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ 加入中...';
+
+            try {
+                const roomSnap = await getDoc(getRoomDocRef(codeInput));
+                if (!roomSnap.exists()) {
+                    showToast(`找不到房號 ${codeInput}，請確認是否輸入正確！`, '❌');
+                    return;
+                }
+
+                const roomData = roomSnap.data();
+                if (roomData.status === 'finished') {
+                    showToast('該房間對戰已經結束囉！', '⚠️');
+                    return;
+                }
+
+                // 讀取現有玩家名單，檢查 30 人上限與隨機平衡分隊
+                const nickname = getNicknameOrDefault();
+                state.mode = 'multiplayer';
+                state.roomCode = codeInput;
+                state.isHost = (roomData.hostId === currentUser.uid);
+                state.nickname = nickname;
+
+                // 先檢查自己是否已在房間內（重連機制）
+                const existingMe = await getDoc(getPlayerDocRef(codeInput, currentUser.uid));
+                if (existingMe.exists()) {
+                    state.myTeam = existingMe.data().team;
+                    await updateDoc(getPlayerDocRef(codeInput, currentUser.uid), { nickname });
+                } else {
+                    // 暫時以隨機隊伍加入，並透過快照人數上限與平衡檢查
+                    const assignedTeam = Math.random() < 0.5 ? 'red' : 'blue';
+                    state.myTeam = assignedTeam;
+
+                    await setDoc(getPlayerDocRef(codeInput, currentUser.uid), {
+                        uid: currentUser.uid,
+                        nickname,
+                        team: assignedTeam,
+                        totalScore: 0,
+                        joinedAt: Date.now()
+                    });
+                }
+
+                subscribeToRoom(codeInput);
+                showToast(`已成功加入房間 ${codeInput}！`, '🚀');
+            } catch (err) {
+                console.error('加入房間失敗:', err);
+                showToast('加入房間失敗，請稍後再試！', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 立即加入房間';
+            }
+        };
+
+        // 複製 4 碼房號（使用相容 iFrame 的 document.execCommand('copy')）
+        window.copyRoomCode = function () {
+            playSound('click');
+            const code = state.roomCode;
+            if (!code) return;
+
+            const tempInput = document.createElement('input');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`已複製房號「${code}」！快貼給朋友加入吧`, '📋');
+            } catch (err) {
+                showToast(`房號為：${code}`, '📋');
+            }
+            document.body.removeChild(tempInput);
+        };
+
+        /**
+         * ============================================================================
+         * 6. Firestore 即時同步監聽（房間狀態 + 玩家名單 + 回合提交作品）
+         * ============================================================================
+         */
+        function subscribeToRoom(roomCode) {
+            cleanupMultiplayerListeners();
+
+            // 1. 監聽房間主狀態
+            state.unsubRoom = onSnapshot(getRoomDocRef(roomCode), (docSnap) => {
+                if (!docSnap.exists()) {
+                    showToast('房間已被關閉，返回首頁', '⚠️');
+                    cleanupMultiplayerListeners();
+                    state.mode = 'none';
+                    showScreen('homeScreen');
+                    return;
+                }
+
+                const prevRoom = state.roomData;
+                const room = docSnap.data();
+                state.roomData = room;
+                state.isHost = (room.hostId === currentUser.uid);
+
+                handleRoomStateChange(prevRoom, room);
+            }, (error) => {
+                console.error('監聽房間狀態錯誤:', error);
+            });
+
+            // 2. 監聽玩家列表（不使⽤複合查詢，於記憶體排序與平衡檢查）
+            state.unsubPlayers = onSnapshot(getPlayersColRef(roomCode), async (querySnap) => {
+                const list = [];
+                querySnap.forEach(d => list.push(d.data()));
+                list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+                // 若超過 30 人上限，後進者自動退出
+                if (list.length > 30) {
+                    const myIndex = list.findIndex(p => p.uid === currentUser.uid);
+                    if (myIndex >= 30) {
+                        showToast('房間已滿 30 人上限！', '⚠️');
+                        await executeLeaveToHome();
+                        return;
+                    }
+                }
+
+                state.playersList = list;
+
+                // 同步更新自己的隊伍狀態
+                const me = list.find(p => p.uid === currentUser.uid);
+                if (me) {
+                    state.myTeam = me.team;
+                }
+
+                // 若剛加入大廳且兩隊人數差距 >= 2，自動將自己調整至人數較少的隊伍達成隨機平均分配
+                if (me && state.roomData && state.roomData.status === 'lobby') {
+                    const redCnt = list.filter(p => p.team === 'red').length;
+                    const blueCnt = list.filter(p => p.team === 'blue').length;
+                    if (me.team === 'red' && redCnt - blueCnt >= 2) {
+                        await updateDoc(getPlayerDocRef(roomCode, currentUser.uid), { team: 'blue' });
+                    } else if (me.team === 'blue' && blueCnt - redCnt >= 2) {
+                        await updateDoc(getPlayerDocRef(roomCode, currentUser.uid), { team: 'red' });
+                    }
+                }
+
+                renderLobbyPlayers();
+                checkAutoSettleRound();
+            }, (error) => {
+                console.error('監聽玩家列表錯誤:', error);
+            });
+
+            // 3. 監聽全場作品提交集合
+            state.unsubSubs = onSnapshot(getSubmissionsColRef(roomCode), (querySnap) => {
+                const allSubs = [];
+                querySnap.forEach(d => allSubs.push(d.data()));
+                state.submissionsList = allSubs;
+
+                if (state.roomData) {
+                    const currentRoundSubs = allSubs.filter(s => s.round === state.roomData.currentRound);
+                    updateUploadProgressUI(currentRoundSubs);
+
+                    if (state.roomData.status === 'round_result') {
+                        renderRoundResultGallery(currentRoundSubs);
+                    }
+                    checkAutoSettleRound();
+                }
+            }, (error) => {
+                console.error('監聽作品提交錯誤:', error);
+            });
+        }
+
+        // 處理房間階段切換
+        function handleRoomStateChange(prevRoom, room) {
+            if (room.status === 'lobby') {
+                renderLobbyHeader(room);
+                renderLobbyPlayers();
+                showScreen('lobbyScreen');
+            } else if (room.status === 'playing') {
+                const isNewRound = !prevRoom || prevRoom.status !== 'playing' || prevRoom.currentRound !== room.currentRound;
+                if (isNewRound) {
+                    state.hasSubmittedCurrentRound = false;
+                    state.pendingSample = null;
+                    state.lastTickSecond = -1;
+                    state.isSettlingRound = false;
+
+                    // 檢查是否已經提交過（例如重整重連）
+                    const alreadySub = state.submissionsList.find(s => s.round === room.currentRound && s.uid === currentUser.uid);
+                    if (alreadySub) {
+                        state.hasSubmittedCurrentRound = true;
+                        showSubmittedWaitingView(alreadySub.score, alreadySub.r, alreadySub.g, alreadySub.b, alreadySub.dist);
+                    } else {
+                        resetCaptureStepUI();
+                    }
+                }
+
+                state.currentTarget = COLOR_DATABASE[room.targetColorIndex % COLOR_DATABASE.length];
+                renderPlayingScreenHeader(room);
+                renderTargetColorCard(state.currentTarget);
+                startRoundCountdownTimer(room.roundEndTime);
+                showScreen('playingScreen');
+            } else if (room.status === 'round_result') {
+                if (state.timerInterval) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                }
+                const isJustEnteredResult = !prevRoom || prevRoom.status !== 'round_result';
+                if (isJustEnteredResult) {
+                    playSound('submit');
+                }
+                state.currentTarget = COLOR_DATABASE[room.targetColorIndex % COLOR_DATABASE.length];
+                renderRoundResultHeader(room);
+                const currentRoundSubs = state.submissionsList.filter(s => s.round === room.currentRound);
+                renderRoundResultGallery(currentRoundSubs);
+                showScreen('roundResultScreen');
+            } else if (room.status === 'finished') {
+                if (state.timerInterval) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                }
+                const isJustFinished = !prevRoom || prevRoom.status !== 'finished';
+                if (isJustFinished) {
+                    playSound('victory');
+                }
+                renderVictoryScreen(room);
+                showScreen('victoryScreen');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. 等待大廳控制（目標積分設定 + 隨機洗牌分隊 + 開始第 1 回合）
+         * ============================================================================
+         */
+        function renderLobbyHeader(room) {
+            document.getElementById('lobbyRoomCode').textContent = room.roomCode;
+            if (state.isHost) {
+                document.getElementById('hostSettingsBar').classList.remove('hidden');
+                document.getElementById('hostStartContainer').classList.remove('hidden');
+                document.getElementById('guestSettingsInfo').classList.add('hidden');
+                document.getElementById('targetScoreSelect').value = String(room.targetScore || 500);
+            } else {
+                document.getElementById('hostSettingsBar').classList.add('hidden');
+                document.getElementById('hostStartContainer').classList.add('hidden');
+                document.getElementById('guestSettingsInfo').classList.remove('hidden');
+                document.getElementById('guestTargetScoreText').textContent = room.targetScore || 500;
+            }
+        }
+
+        function renderLobbyPlayers() {
+            const players = state.playersList;
+            document.getElementById('lobbyPlayerCount').textContent = players.length;
+
+            const redPlayers = players.filter(p => p.team === 'red');
+            const bluePlayers = players.filter(p => p.team === 'blue');
+
+            document.getElementById('redTeamCountBadge').textContent = `${redPlayers.length} 人`;
+            document.getElementById('blueTeamCountBadge').textContent = `${bluePlayers.length} 人`;
+
+            const renderList = (containerId, arr, teamColor) => {
+                const box = document.getElementById(containerId);
+                if (arr.length === 0) {
+                    box.innerHTML = `<div class="text-xs text-slate-400 text-center py-4 font-bold">目前尚無隊員</div>`;
+                    return;
+                }
+                box.innerHTML = arr.map(p => {
+                    const isMe = currentUser && p.uid === currentUser.uid;
+                    const isRoomHost = state.roomData && p.uid === state.roomData.hostId;
+                    return `
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl ${teamColor === 'red' ? 'bg-rose-50/80 border border-rose-200' : 'bg-sky-50/80 border border-sky-200'}">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="font-black text-slate-800 text-sm truncate">${escapeHtml(p.nickname)}</span>
+                                ${isMe ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-900 shrink-0">你</span>` : ''}
+                            </div>
+                            ${isRoomHost ? `<span class="text-[11px] font-extrabold text-amber-700 shrink-0">👑 房主</span>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            };
+
+            renderList('redTeamList', redPlayers, 'red');
+            renderList('blueTeamList', bluePlayers, 'blue');
+        }
+
+        window.updateRoomTargetScore = async function () {
+            if (!state.isHost || !state.roomCode) return;
+            playSound('click');
+            const val = parseInt(document.getElementById('targetScoreSelect').value, 10) || 500;
+            try {
+                await updateDoc(getRoomDocRef(state.roomCode), { targetScore: val });
+                showToast(`已設定目標勝利積分為 ${val} 分`, '🏆');
+            } catch (e) {
+                console.error('更新目標積分失敗:', e);
+            }
+        };
+
+        window.reshuffleTeams = async function () {
+            if (!state.isHost || !state.roomCode) return;
+            playSound('click');
+            const shuffled = [...state.playersList].sort(() => Math.random() - 0.5);
+            try {
+                const updates = shuffled.map((p, idx) => {
+                    const newTeam = idx % 2 === 0 ? 'red' : 'blue';
+                    return updateDoc(getPlayerDocRef(state.roomCode, p.uid), { team: newTeam });
+                });
+                await Promise.all(updates);
+                showToast('已為所有玩家重新隨機平均分隊！', '🔀');
+            } catch (e) {
+                console.error('重新分隊失敗:', e);
+            }
+        };
+
+        window.hostStartRound = async function () {
+            if (!state.isHost || !state.roomCode) return;
+            playSound('click');
+            const nextRoundNum = (state.roomData?.currentRound || 0) + 1;
+            const randomColorIdx = Math.floor(Math.random() * COLOR_DATABASE.length);
+            const roundEndTime = Date.now() + 30000; // 每回合 30 秒倒數
+
+            try {
+                await updateDoc(getRoomDocRef(state.roomCode), {
+                    status: 'playing',
+                    currentRound: nextRoundNum,
+                    targetColorIndex: randomColorIdx,
+                    roundEndTime
+                });
+            } catch (e) {
+                console.error('開始回合失敗:', e);
+                showToast('無法開始回合，請再試一次！', '❌');
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 8. 單人練習模式入口（獨立於雲端房間，可隨時測試中央 30% 取色）
+         * ============================================================================
+         */
+        window.startSoloPractice = function () {
+            playSound('click');
+            cleanupMultiplayerListeners();
+            state.mode = 'solo';
+            state.roomCode = null;
+            state.isHost = true;
+            state.hasSubmittedCurrentRound = false;
+            state.pendingSample = null;
+
+            const randomColorIdx = Math.floor(Math.random() * COLOR_DATABASE.length);
+            state.currentTarget = COLOR_DATABASE[randomColorIdx];
+
+            // 隱藏多人計分板與等待進度，顯示單人標題
+            document.getElementById('teamScoreboardHeader').classList.add('hidden');
+            document.getElementById('playRoundBadge').textContent = '🎨 單人練習模式';
+            document.getElementById('myTeamPill').textContent = '自由測試・不限時間';
+            document.getElementById('myTeamPill').className = 'px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-black text-xs';
+            document.getElementById('timerContainer').classList.add('hidden');
+
+            renderTargetColorCard(state.currentTarget);
+            resetCaptureStepUI();
+            showScreen('playingScreen');
+        };
+
+        /**
+         * ============================================================================
+         * 9. 回合進行中畫面渲染與 30 秒同步倒數計時器
+         * ============================================================================
+         */
+        function renderPlayingScreenHeader(room) {
+            document.getElementById('teamScoreboardHeader').classList.remove('hidden');
+            document.getElementById('timerContainer').classList.remove('hidden');
+
+            const goal = room.targetScore || 500;
+            const redScore = room.redScore || 0;
+            const blueScore = room.blueScore || 0;
+
+            document.getElementById('playRedScore').textContent = redScore;
+            document.getElementById('playBlueScore').textContent = blueScore;
+            document.getElementById('playTargetGoal').textContent = goal;
+
+            const redPct = Math.min(50, Math.max(4, (redScore / goal) * 50));
+            const bluePct = Math.min(50, Math.max(4, (blueScore / goal) * 50));
+            document.getElementById('redProgressBar').style.width = `${redPct}%`;
+            document.getElementById('blueProgressBar').style.width = `${bluePct}%`;
+
+            document.getElementById('playRoundBadge').textContent = `第 ${room.currentRound} 回合`;
+            const teamPill = document.getElementById('myTeamPill');
+            if (state.myTeam === 'red') {
+                teamPill.textContent = '你是紅隊 🔥';
+                teamPill.className = 'px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 font-black text-xs';
+            } else {
+                teamPill.textContent = '你是藍隊 💧';
+                teamPill.className = 'px-2.5 py-1 rounded-xl bg-sky-100 text-sky-700 font-black text-xs';
+            }
+        }
+
+        function renderTargetColorCard(target) {
+            const swatch = document.getElementById('playTargetSwatch');
+            const hexBadge = document.getElementById('playTargetHex');
+            const rgbBadge = document.getElementById('playTargetRgb');
+
+            swatch.style.backgroundColor = target.hex;
+            hexBadge.textContent = target.hex;
+            rgbBadge.textContent = `RGB(${target.r}, ${target.g}, ${target.b})`;
+
+            document.getElementById('playTargetName').textContent = target.name;
+            document.getElementById('playTargetEmoji').textContent = target.emoji;
+            document.getElementById('playTargetHint').textContent = target.hint;
+
+            const luminance = (0.299 * target.r + 0.587 * target.g + 0.114 * target.b) / 255;
+            if (luminance > 0.65) {
+                hexBadge.className = 'px-3 py-1 rounded-xl font-mono font-black text-base tracking-wider shadow-sm bg-slate-900/85 text-white';
+                rgbBadge.className = 'mt-1.5 font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-black/15 text-slate-900';
+            } else {
+                hexBadge.className = 'px-3 py-1 rounded-xl font-mono font-black text-base tracking-wider shadow-sm bg-white/90 text-slate-900';
+                rgbBadge.className = 'mt-1.5 font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/25 text-white';
+            }
+        }
+
+        function startRoundCountdownTimer(roundEndTime) {
+            if (state.timerInterval) clearInterval(state.timerInterval);
+
+            const updateTick = () => {
+                const now = Date.now();
+                const remainMs = Math.max(0, roundEndTime - now);
+                const remainSec = Math.ceil(remainMs / 1000);
+
+                const timerText = document.getElementById('roundTimerText');
+                const timerBox = document.getElementById('timerContainer');
+                timerText.textContent = remainSec;
+
+                if (remainSec <= 5 && remainSec > 0) {
+                    timerBox.className = 'flex items-center gap-2 bg-rose-600 border-2 border-rose-800 px-3.5 py-1 rounded-2xl text-white animate-urgent';
+                    timerText.className = 'font-mono text-2xl sm:text-3xl font-black text-white leading-none';
+                    if (state.lastTickSecond !== remainSec) {
+                        state.lastTickSecond = remainSec;
+                        playSound('tick');
+                    }
+                } else {
+                    timerBox.className = 'flex items-center gap-2 bg-amber-100 border-2 border-amber-300 px-3.5 py-1 rounded-2xl';
+                    timerText.className = 'font-mono text-2xl sm:text-3xl font-black text-slate-900 leading-none';
+                }
+
+                // 時間到：觸發自動結算（由房主執行寫入，或若房主斷線 2 秒後由任一客戶端接手結算防止卡死）
+                if (remainMs <= 0) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                    if (state.isHost) {
+                        settleCurrentRound();
+                    } else if (now - roundEndTime > 2200) {
+                        settleCurrentRound();
+                    }
+                }
+            };
+
+            updateTick();
+            state.timerInterval = setInterval(updateTick, 250);
+        }
+
+        // 檢查是否「全員皆已完成上傳」，若是則提前結束倒數並統一公佈排名
+        function checkAutoSettleRound() {
+            if (state.mode !== 'multiplayer' || !state.roomData) return;
+            if (state.roomData.status !== 'playing') return;
+            if (state.playersList.length === 0) return;
+
+            const currentRound = state.roomData.currentRound;
+            const roundSubs = state.submissionsList.filter(s => s.round === currentRound);
+            const activeUids = new Set(state.playersList.map(p => p.uid));
+            const submittedActiveCount = roundSubs.filter(s => activeUids.has(s.uid)).length;
+
+            if (submittedActiveCount >= state.playersList.length) {
+                if (state.isHost) {
+                    settleCurrentRound();
+                }
+            }
+        }
+
+        function updateUploadProgressUI(roundSubs) {
+            if (state.mode !== 'multiplayer') return;
+            const totalPlayers = Math.max(1, state.playersList.length);
+            const submittedCount = roundSubs.length;
+            const pct = Math.min(100, Math.round((submittedCount / totalPlayers) * 100));
+
+            document.getElementById('uploadProgressCount').textContent = `${submittedCount} / ${totalPlayers} 人已交卷`;
+            document.getElementById('uploadProgressBar').style.width = `${pct}%`;
+        }
+
+        /**
+         * ============================================================================
+         * 10. 核心影像演算法：抓取畫面「中央 30% 範圍」平均 RGB 並比對題目 RGB 距離
+         * ============================================================================
+         */
+        window.triggerPkCamera = function () {
+            playSound('click');
+            document.getElementById('pkCameraInput').click();
+        };
+
+        window.triggerPkGallery = function () {
+            playSound('click');
+            document.getElementById('pkGalleryInput').click();
+        };
+
+        window.handlePkFileSelect = function (e) {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+            const file = files[0];
+            if (!file.type.startsWith('image/')) {
+                showToast('請選擇有效的圖片檔案！', '⚠️');
+                return;
+            }
+
+            playSound('click');
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                const img = new Image();
+                img.onload = function () {
+                    analyzeCenter30Percent(img);
+                };
+                img.onerror = function () {
+                    showToast('圖片讀取失敗，請重新拍攝！', '❌');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        function resetCaptureStepUI() {
+            document.getElementById('captureStepCard').classList.remove('hidden');
+            document.getElementById('previewConfirmCard').classList.add('hidden');
+            document.getElementById('submittedWaitingCard').classList.add('hidden');
+            document.getElementById('pkCameraInput').value = '';
+            document.getElementById('pkGalleryInput').value = '';
+        }
+
+        window.cancelPreview = function () {
+            playSound('click');
+            state.pendingSample = null;
+            resetCaptureStepUI();
+        };
+
+        function rgbToHex(r, g, b) {
+            const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0').toUpperCase();
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        /**
+         * 計算畫面中央 30% 範圍的 RGB 平均值與題目 RGB 的色差評分
+         * 說明：中央 30% 面積比例 => 寬度與高度各取 Math.sqrt(0.30) ≈ 54.77%（亦即 0.5477 * 0.5477 = 30.0% 面積）
+         */
+        function analyzeCenter30Percent(img) {
+            const origW = img.naturalWidth || img.width;
+            const origH = img.naturalHeight || img.height;
+
+            // 1. 建立離屏分析畫布（長邊縮放至 360px 兼顧精度與速度）
+            const scale = Math.min(1, 360 / Math.max(origW, origH));
+            const W = Math.max(20, Math.round(origW * scale));
+            const H = Math.max(20, Math.round(origH * scale));
+
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = W;
+            offCanvas.height = H;
+            const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+            offCtx.drawImage(img, 0, 0, W, H);
+
+            // 中央 30% 面積框線座標（寬高各佔 sqrt(0.30) ≈ 0.54772）
+            const ratioSide = Math.sqrt(0.30);
+            const boxW = Math.max(4, Math.round(W * ratioSide));
+            const boxH = Math.max(4, Math.round(H * ratioSide));
+            const startX = Math.floor((W - boxW) / 2);
+            const startY = Math.floor((H - boxH) / 2);
+
+            const imgData = offCtx.getImageData(startX, startY, boxW, boxH).data;
+            let sumR = 0, sumG = 0, sumB = 0;
+            const pixelCount = boxW * boxH;
+
+            for (let i = 0; i < imgData.length; i += 4) {
+                sumR += imgData[i];
+                sumG += imgData[i + 1];
+                sumB += imgData[i + 2];
+            }
+
+            const avgR = Math.round(sumR / pixelCount);
+            const avgG = Math.round(sumG / pixelCount);
+            const avgB = Math.round(sumB / pixelCount);
+            const sampleHex = rgbToHex(avgR, avgG, avgB);
+
+            // 2. 與題目 RGB 計算歐氏距離（Max RGB 距離為 sqrt(255^2 * 3) ≈ 441.67）
+            const target = state.currentTarget;
+            const dR = avgR - target.r;
+            const dG = avgG - target.g;
+            const dB = avgB - target.b;
+            const rgbDistance = Math.sqrt(dR * dR + dG * dG + dB * dB);
+
+            // 將色差距離轉換為 0~100 分（距離 0 為 100 分，距離 >= 260 為 0 分，曲線兼具鑑別度與成就感）
+            let score = 0;
+            if (rgbDistance <= 12) {
+                score = 100;
+            } else if (rgbDistance >= 260) {
+                score = 0;
+            } else {
+                const normalized = 1 - ((rgbDistance - 12) / (260 - 12));
+                score = Math.round(Math.pow(normalized, 1.15) * 100);
+            }
+
+            // 3. 在預覽畫布上繪製中央 30% 框線準心，並產生壓縮縮圖供作品牆展示
+            const previewCanvas = document.getElementById('previewReticleCanvas');
+            const pScale = Math.min(1, 640 / Math.max(origW, origH));
+            const pW = Math.round(origW * pScale);
+            const pH = Math.round(origH * pScale);
+            previewCanvas.width = pW;
+            previewCanvas.height = pH;
+
+            const pCtx = previewCanvas.getContext('2d');
+            pCtx.drawImage(img, 0, 0, pW, pH);
+
+            drawCenter30Reticle(pCtx, pW, pH, sampleHex);
+
+            // 產生低流量壓縮縮圖（寬度 240px，JPEG 0.72 品質，確保多人同步秒傳）
+            const thumbCanvas = document.createElement('canvas');
+            const tScale = Math.min(1, 240 / Math.max(pW, pH));
+            thumbCanvas.width = Math.round(pW * tScale);
+            thumbCanvas.height = Math.round(pH * tScale);
+            thumbCanvas.getContext('2d').drawImage(previewCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+            const thumbnailDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+
+            state.pendingSample = {
+                r: avgR,
+                g: avgG,
+                b: avgB,
+                hex: sampleHex,
+                score,
+                dist: Number(rgbDistance.toFixed(1)),
+                thumbnailDataUrl
+            };
+
+            // 更新預覽卡片 UI
+            document.getElementById('liveSampleSwatch').style.backgroundColor = sampleHex;
+            document.getElementById('liveSampleRgbText').textContent = `RGB(${avgR}, ${avgG}, ${avgB}) · ${sampleHex}`;
+            document.getElementById('livePreviewScoreText').textContent = `${score} 分`;
+
+            document.getElementById('captureStepCard').classList.add('hidden');
+            document.getElementById('previewConfirmCard').classList.remove('hidden');
+        }
+
+        // 在畫布上疊加醒目的「中央 30% 範圍取色框線準心」
+        function drawCenter30Reticle(ctx, canvasW, canvasH, detectedHex) {
+            const ratioSide = Math.sqrt(0.30);
+            const boxW = canvasW * ratioSide;
+            const boxH = canvasH * ratioSide;
+            const x = (canvasW - boxW) / 2;
+            const y = (canvasH - boxH) / 2;
+
+            ctx.save();
+            // 外部半透明遮罩突顯中央 30% 區域
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+            ctx.beginPath();
+            ctx.rect(0, 0, canvasW, canvasH);
+            ctx.rect(x, y, boxW, boxH);
+            ctx.fill('evenodd');
+
+            // 高對比螢光黃實線取色框
+            ctx.strokeStyle = '#FACC15';
+            ctx.lineWidth = Math.max(3, canvasW * 0.008);
+            ctx.strokeRect(x, y, boxW, boxH);
+
+            // 四角 L 型瞄準加粗邊角
+            const cornerLen = Math.min(boxW, boxH) * 0.18;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(4, canvasW * 0.011);
+            ctx.beginPath();
+            // 左上
+            ctx.moveTo(x, y + cornerLen); ctx.lineTo(x, y); ctx.lineTo(x + cornerLen, y);
+            // 右上
+            ctx.moveTo(x + boxW - cornerLen, y); ctx.lineTo(x + boxW, y); ctx.lineTo(x + boxW, y + cornerLen);
+            // 左下
+            ctx.moveTo(x, y + boxH - cornerLen); ctx.lineTo(x, y + boxH); ctx.lineTo(x + cornerLen, y + boxH);
+            // 右下
+            ctx.moveTo(x + boxW - cornerLen, y + boxH); ctx.lineTo(x + boxW, y + boxH); ctx.lineTo(x + boxW, y + boxH - cornerLen);
+            ctx.stroke();
+
+            // 標籤文字
+            const fontSize = Math.max(12, Math.round(canvasW * 0.032));
+            ctx.font = `900 ${fontSize}px "Noto Sans TC", sans-serif`;
+            const label = `🎯 中央 30% 取色區 ${detectedHex}`;
+            const textW = ctx.measureText(label).width + 16;
+            const textH = fontSize + 10;
+            const tagX = (canvasW - textW) / 2;
+            const tagY = Math.max(6, y - textH - 6);
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.beginPath();
+            ctx.roundRect(tagX, tagY, textW, textH, 8);
+            ctx.fill();
+
+            ctx.fillStyle = '#FEF08A';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, tagX + 8, tagY + textH / 2 + 1);
+            ctx.restore();
+        }
+
+        // 確認送出照片至 Firebase（或單人練習直接展示）
+        window.submitPhotoResult = async function () {
+            if (!state.pendingSample) return;
+            playSound('submit');
+
+            const sample = state.pendingSample;
+
+            if (state.mode === 'solo') {
+                state.hasSubmittedCurrentRound = true;
+                showSubmittedWaitingView(sample.score, sample.r, sample.g, sample.b, sample.dist);
+                return;
+            }
+
+            // 多人連線模式：寫入本回合提交作品集合
+            const btn = document.getElementById('confirmSubmitPhotoBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ 正在上傳成績...';
+
+            try {
+                const round = state.roomData.currentRound;
+                await setDoc(getSubmissionDocRef(state.roomCode, round, currentUser.uid), {
+                    uid: currentUser.uid,
+                    nickname: state.nickname,
+                    team: state.myTeam,
+                    round,
+                    r: sample.r,
+                    g: sample.g,
+                    b: sample.b,
+                    hex: sample.hex,
+                    score: sample.score,
+                    dist: sample.dist,
+                    thumbnailDataUrl: sample.thumbnailDataUrl,
+                    submittedAt: Date.now()
+                });
+
+                state.hasSubmittedCurrentRound = true;
+                showSubmittedWaitingView(sample.score, sample.r, sample.g, sample.b, sample.dist);
+                showToast('作品已成功送出！等待其他玩家交卷', '✅');
+            } catch (err) {
+                console.error('上傳作品失敗:', err);
+                showToast('上傳成績失敗，請再試一次！', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✅ 確認送出參賽';
+            }
+        };
+
+        function showSubmittedWaitingView(score, r, g, b, dist) {
+            document.getElementById('captureStepCard').classList.add('hidden');
+            document.getElementById('previewConfirmCard').classList.add('hidden');
+            document.getElementById('submittedWaitingCard').classList.remove('hidden');
+
+            document.getElementById('mySubmittedScore').textContent = score;
+            document.getElementById('mySubmittedDetail').textContent = `測得 RGB(${r}, ${g}, ${b}) ・ RGB 色差距離 ${dist}`;
+
+            if (state.mode === 'solo') {
+                document.getElementById('multiplayerWaitStatusBox').classList.add('hidden');
+                document.getElementById('soloNextActionBox').classList.remove('hidden');
+            } else {
+                document.getElementById('multiplayerWaitStatusBox').classList.remove('hidden');
+                document.getElementById('soloNextActionBox').classList.add('hidden');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 11. 回合自動結算與公開展示牆渲染
+         * ============================================================================
+         */
+        async function settleCurrentRound() {
+            if (state.isSettlingRound || !state.roomData || state.roomData.status !== 'playing') return;
+            state.isSettlingRound = true;
+
+            try {
+                const room = state.roomData;
+                const round = room.currentRound;
+                if (room.settledRound >= round) return;
+
+                // 彙整本回合紅隊與藍隊所有提交作品分數加總
+                const roundSubs = state.submissionsList.filter(s => s.round === round);
+                let redGain = 0;
+                let blueGain = 0;
+
+                // 更新每位有交卷玩家的個人累計總分
+                const playerScoreUpdates = [];
+                for (const sub of roundSubs) {
+                    if (sub.team === 'red') redGain += (sub.score || 0);
+                    else if (sub.team === 'blue') blueGain += (sub.score || 0);
+
+                    const pObj = state.playersList.find(p => p.uid === sub.uid);
+                    if (pObj) {
+                        const newPlayerTotal = (pObj.totalScore || 0) + (sub.score || 0);
+                        playerScoreUpdates.push(
+                            updateDoc(getPlayerDocRef(state.roomCode, sub.uid), { totalScore: newPlayerTotal })
+                        );
+                    }
+                }
+
+                await Promise.all(playerScoreUpdates);
+
+                const newRedTotal = (room.redScore || 0) + redGain;
+                const newBlueTotal = (room.blueScore || 0) + blueGain;
+
+                // 更新房間進入 round_result 公開展示階段
+                await updateDoc(getRoomDocRef(state.roomCode), {
+                    status: 'round_result',
+                    settledRound: round,
+                    redScore: newRedTotal,
+                    blueScore: newBlueTotal,
+                    lastRedGain: redGain,
+                    lastBlueGain: blueGain
+                });
+            } catch (err) {
+                console.error('結算回合錯誤:', err);
+                state.isSettlingRound = false;
+            }
+        }
+
+        function renderRoundResultHeader(room) {
+            const target = state.currentTarget;
+            const goal = room.targetScore || 500;
+            const redTotal = room.redScore || 0;
+            const blueTotal = room.blueScore || 0;
+
+            document.getElementById('resultRoundBadge').textContent = `第 ${room.currentRound} 回合戰果揭曉`;
+            document.getElementById('resTargetSwatchDot').style.backgroundColor = target.hex;
+            document.getElementById('resTargetNameText').textContent = `${target.emoji} ${target.name}`;
+            document.getElementById('resTargetRgbText').textContent = `RGB(${target.r}, ${target.g}, ${target.b})`;
+
+            document.getElementById('resRedRoundGain').textContent = room.lastRedGain || 0;
+            document.getElementById('resBlueRoundGain').textContent = room.lastBlueGain || 0;
+            document.getElementById('resRedTotalScore').textContent = redTotal;
+            document.getElementById('resBlueTotalScore').textContent = blueTotal;
+
+            document.querySelectorAll('.resGoalTarget').forEach(el => {
+                el.textContent = goal;
+            });
+
+            // 判斷是否已有隊伍達到目標勝利積分
+            const isGoalReached = (redTotal >= goal || blueTotal >= goal);
+
+            if (state.isHost) {
+                document.getElementById('hostNextStepBox').classList.remove('hidden');
+                document.getElementById('guestNextStepWait').classList.add('hidden');
+                const nextBtn = document.getElementById('hostNextRoundBtn');
+                if (isGoalReached) {
+                    nextBtn.textContent = '🏆 目標積分已達成！揭曉最終冠軍頒獎台';
+                    nextBtn.className = 'w-full btn-3d bg-gradient-to-r from-rose-600 via-amber-500 to-sky-600 text-white font-black py-4 px-6 rounded-2xl border-2 border-slate-900 text-base sm:text-lg';
+                } else {
+                    nextBtn.textContent = `➡️ 開始第 ${room.currentRound + 1} 回合狩獵`;
+                    nextBtn.className = 'w-full btn-3d bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black py-4 px-6 rounded-2xl border-2 border-amber-700 text-base sm:text-lg';
+                }
+            } else {
+                document.getElementById('hostNextStepBox').classList.add('hidden');
+                document.getElementById('guestNextStepWait').classList.remove('hidden');
+            }
+        }
+
+        function renderRoundResultGallery(roundSubs) {
+            const sorted = [...roundSubs].sort((a, b) => (b.score || 0) - (a.score || 0));
+            document.getElementById('gallerySubmittedCount').textContent = `共 ${sorted.length} 件作品`;
+
+            const grid = document.getElementById('roundSubmissionsGrid');
+            if (sorted.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 font-bold">本回合沒有玩家上傳照片</div>`;
+                return;
+            }
+
+            grid.innerHTML = sorted.map((sub, idx) => {
+                const rankBadge = idx === 0 ? '🥇 第1名' : idx === 1 ? '🥈 第2名' : idx === 2 ? '🥉 第3名' : `#${idx + 1}`;
+                const isRed = sub.team === 'red';
+                const cardBorder = isRed ? 'border-rose-200 bg-rose-50/40' : 'border-sky-200 bg-sky-50/40';
+                const teamBadge = isRed
+                    ? `<span class="text-[11px] font-black px-2 py-0.5 rounded bg-rose-100 text-rose-700">🔥 紅隊</span>`
+                    : `<span class="text-[11px] font-black px-2 py-0.5 rounded bg-sky-100 text-sky-700">💧 藍隊</span>`;
+
+                return `
+                    <div class="rounded-2xl p-3 border-2 ${cardBorder} flex items-center gap-3">
+                        <img src="${sub.thumbnailDataUrl}" alt="作品縮圖" class="w-20 h-20 object-cover rounded-xl border border-slate-300 bg-slate-900 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">${rankBadge}</span>
+                                ${teamBadge}
+                            </div>
+                            <div class="font-black text-slate-900 text-sm sm:text-base truncate mt-1">${escapeHtml(sub.nickname)}</div>
+                            <div class="flex items-center gap-1.5 mt-1.5">
+                                <span class="w-4 h-4 rounded border border-black/20 inline-block shrink-0" style="background-color: ${sub.hex}"></span>
+                                <span class="font-mono text-[11px] font-bold text-slate-600 truncate">RGB(${sub.r},${sub.g},${sub.b})</span>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-2xl font-black ${sub.score >= 85 ? 'text-emerald-600' : 'text-slate-800'}">${sub.score}<span class="text-xs text-slate-400">分</span></div>
+                            <div class="text-[10px] font-bold text-slate-400">色差 ${sub.dist}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 房主點擊「進入下一回合」或「揭曉最終冠軍」
+        window.hostAdvanceNextStep = async function () {
+            if (!state.isHost || !state.roomData) return;
+            playSound('click');
+
+            const room = state.roomData;
+            const goal = room.targetScore || 500;
+            const redTotal = room.redScore || 0;
+            const blueTotal = room.blueScore || 0;
+
+            if (redTotal >= goal || blueTotal >= goal) {
+                try {
+                    await updateDoc(getRoomDocRef(state.roomCode), { status: 'finished' });
+                } catch (e) {
+                    console.error('進入最終勝利畫面失敗:', e);
+                }
+            } else {
+                await hostStartRound();
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 12. 最終勝利頒獎典禮畫面（冠軍隊伍 + MVP 個人累計榜 + 同房再戰）
+         * ============================================================================
+         */
+        function renderVictoryScreen(room) {
+            const redTotal = room.redScore || 0;
+            const blueTotal = room.blueScore || 0;
+
+            document.getElementById('finalRedTotal').textContent = redTotal;
+            document.getElementById('finalBlueTotal').textContent = blueTotal;
+
+            const iconEl = document.getElementById('winnerTeamIcon');
+            const titleEl = document.getElementById('winnerTeamTitle');
+            const subEl = document.getElementById('winnerTeamSubtitle');
+            const bannerCard = document.getElementById('victoryBannerCard');
+
+            if (redTotal > blueTotal) {
+                iconEl.textContent = '🔥👑';
+                titleEl.textContent = '紅隊 RED TEAM 榮獲總冠軍！';
+                titleEl.className = 'text-3xl sm:text-4xl font-black text-rose-600 tracking-tight';
+                subEl.textContent = `紅隊以 ${redTotal} 分率先突破目標，制霸全場色彩戰場！`;
+                bannerCard.className = 'bg-white rounded-3xl p-6 sm:p-8 card-pop border-4 border-rose-400 text-center relative overflow-hidden';
+            } else if (blueTotal > redTotal) {
+                iconEl.textContent = '💧👑';
+                titleEl.textContent = '藍隊 BLUE TEAM 榮獲總冠軍！';
+                titleEl.className = 'text-3xl sm:text-4xl font-black text-sky-600 tracking-tight';
+                subEl.textContent = `藍隊以 ${blueTotal} 分率先突破目標，展現超凡色準默契！`;
+                bannerCard.className = 'bg-white rounded-3xl p-6 sm:p-8 card-pop border-4 border-sky-400 text-center relative overflow-hidden';
+            } else {
+                iconEl.textContent = '🤝👑';
+                titleEl.textContent = '紅藍雙隊史詩級平手！';
+                titleEl.className = 'text-3xl sm:text-4xl font-black text-amber-600 tracking-tight';
+                subEl.textContent = `雙方同為 ${redTotal} 分並列冠軍，兩隊色彩敏銳度不相上下！`;
+                bannerCard.className = 'bg-white rounded-3xl p-6 sm:p-8 card-pop border-4 border-amber-400 text-center relative overflow-hidden';
+            }
+
+            // 個人累計積分 MVP 榜（前 5 名）
+            const sortedPlayers = [...state.playersList].sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0)).slice(0, 5);
+            const mvpBox = document.getElementById('mvpLeaderboardList');
+
+            mvpBox.innerHTML = sortedPlayers.map((p, idx) => {
+                const medal = idx === 0 ? '👑 MVP' : idx === 1 ? '🥈 第2名' : idx === 2 ? '🥉 第3名' : `#${idx + 1}`;
+                const teamTag = p.team === 'red'
+                    ? `<span class="text-[11px] font-black text-rose-600">🔥 紅隊</span>`
+                    : `<span class="text-[11px] font-black text-sky-600">💧 藍隊</span>`;
+
+                return `
+                    <div class="flex items-center justify-between bg-white px-3.5 py-2.5 rounded-xl border border-slate-200">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs font-black px-2 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">${medal}</span>
+                            <span class="font-black text-slate-900 text-sm truncate">${escapeHtml(p.nickname)}</span>
+                            ${teamTag}
+                        </div>
+                        <div class="font-black text-base text-slate-900 shrink-0">${p.totalScore || 0} <span class="text-xs text-slate-400">分</span></div>
+                    </div>
+                `;
+            }).join('');
+
+            if (state.isHost) {
+                document.getElementById('hostRestartMatchBtn').classList.remove('hidden');
+            } else {
+                document.getElementById('hostRestartMatchBtn').classList.add('hidden');
+            }
+        }
+
+        // 房主同房再戰一局（重置雙隊分數並重新隨機分隊）
+        window.hostRestartMatch = async function () {
+            if (!state.isHost || !state.roomCode) return;
+            playSound('click');
+
+            try {
+                const shuffled = [...state.playersList].sort(() => Math.random() - 0.5);
+                const playerResets = shuffled.map((p, idx) => {
+                    const newTeam = idx % 2 === 0 ? 'red' : 'blue';
+                    return updateDoc(getPlayerDocRef(state.roomCode, p.uid), {
+                        team: newTeam,
+                        totalScore: 0
+                    });
+                });
+                await Promise.all(playerResets);
+
+                await updateDoc(getRoomDocRef(state.roomCode), {
+                    status: 'lobby',
+                    currentRound: 0,
+                    redScore: 0,
+                    blueScore: 0,
+                    lastRedGain: 0,
+                    lastBlueGain: 0,
+                    settledRound: 0
+                });
+                showToast('已重置戰局並重新隨機分隊！', '🔄');
+            } catch (e) {
+                console.error('重新開局失敗:', e);
+            }
+        };
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
